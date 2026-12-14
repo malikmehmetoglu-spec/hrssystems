@@ -1,0 +1,31 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAllowedDocument() {
+      return request.resource.size < 10 * 1024 * 1024
+          && (
+            request.resource.contentType.matches('image/.*')
+            || request.resource.contentType == 'application/pdf'
+          );
+    }
+
+    // Beneficiary attachments
+    match /beneficiaries/{beneficiaryId}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isAllowedDocument();
+      allow delete: if false;
+    }
+
+    // Safeguarding evidence (write-only for staff, read restricted via Server Actions / DSL custom claims)
+    match /safeguarding/{incidentId}/{allPaths=**} {
+      allow write: if isSignedIn() && isAllowedDocument();
+      allow read: if isSignedIn() && request.auth.token.role == 'safeguarding_lead';
+      allow delete: if false;
+    }
+  }
+}

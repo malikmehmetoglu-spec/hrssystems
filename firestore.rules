@@ -1,0 +1,123 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isSignedIn() && userDoc().isActive == true;
+    }
+
+    function hasRole(role) {
+      return isActiveUser() && userDoc().role == role;
+    }
+
+    function isCaseWorker() {
+      return hasRole('case_worker');
+    }
+
+    function isCaseSupervisor() {
+      return hasRole('case_supervisor');
+    }
+
+    function isSafeguardingLead() {
+      return hasRole('safeguarding_lead');
+    }
+
+    function isMealOfficer() {
+      return hasRole('meal_officer');
+    }
+
+    function isSystemAdmin() {
+      return hasRole('system_admin');
+    }
+
+    function isAssignedOrSupervisor(beneficiaryData) {
+      return (isCaseWorker() && beneficiaryData.assignedTo == request.auth.uid)
+          || (isCaseSupervisor() && (beneficiaryData.supervisorId == request.auth.uid || true));
+    }
+
+    // --- 1. Users Collection ---
+    // Signed-in users can read directory; only system_admin can create/update users.
+    match /users/{uid} {
+      allow read: if isActiveUser();
+      allow create, update: if isSystemAdmin();
+      allow delete: if false; // Soft-deactivate via isActive = false only
+    }
+
+    // --- 2. System Dropdowns & Config ---
+    match /system_config/{configId} {
+      allow read: if isActiveUser();
+      allow create, update: if isSystemAdmin();
+      allow delete: if false;
+    }
+
+    // --- 3. Beneficiaries & Subcollections (Case Management) ---
+    match /beneficiaries/{beneficiaryId} {
+      allow read: if isAssignedOrSupervisor(resource.data)
+                  || isSafeguardingLead();
+
+      allow create: if (isCaseWorker() && request.resource.data.assignedTo == request.auth.uid)
+                    || isCaseSupervisor();
+
+      allow update: if isAssignedOrSupervisor(resource.data);
+
+      // Soft Delete Only (isDeleted: true) — Hard delete strictly forbidden
+      allow delete: if false;
+
+      // Subcollections: assessments, care_plans, sessions, referrals, attachments
+      match /{subcollection}/{docId} {
+        allow read: if isAssignedOrSupervisor(get(/databases/$(database)/documents/beneficiaries/$(beneficiaryId)).data)
+                    || isSafeguardingLead();
+
+        allow create, update: if isAssignedOrSupervisor(get(/databases/$(database)/documents/beneficiaries/$(beneficiaryId)).data);
+
+        allow delete: if false;
+      }
+    }
+
+    // --- 4. Safeguarding Incidents (Isolated & Encrypted) ---
+    // Any active staff member can CREATE (write-only).
+    // READ & UPDATE are strictly restricted to safeguarding_lead (DSL).
+    // Even system_admin is technically blocked from reading safeguarding_incidents.
+    match /safeguarding_incidents/{incidentId} {
+      allow create: if isActiveUser();
+      allow read, update: if isSafeguardingLead();
+      allow delete: if false;
+
+      // --- 5. Chronology Subcollection (Immutable Legal Record) ---
+      match /chronology/{entryId} {
+        allow read, create: if isSafeguardingLead();
+        allow update, delete: if false;
+      }
+    }
+
+    // --- 6. Audit Logs (Immutable Security Trail) ---
+    match /audit_logs/{logId} {
+      allow create: if isActiveUser();
+      allow read: if isSafeguardingLead() || isSystemAdmin();
+      allow update, delete: if false;
+    }
+
+    // --- 7. Aggregated Anonymized Analytics (MEAL) ---
+    match /analytics/{docId} {
+      allow read: if isMealOfficer() || isCaseSupervisor() || isSafeguardingLead();
+      allow write: if false; // Updated exclusively via trusted Server Actions / Admin SDK
+    }
+
+    // --- 8. Urgent Safeguarding Alerts (DSL Inbox) ---
+    match /safeguarding_alerts/{alertId} {
+      allow create: if isActiveUser();
+      allow read, update: if isSafeguardingLead();
+      allow delete: if false;
+    }
+  }
+}
