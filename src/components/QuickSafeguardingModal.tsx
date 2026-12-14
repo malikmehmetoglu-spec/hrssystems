@@ -36,7 +36,7 @@ export function QuickSafeguardingModal() {
   const [relatedId, setRelatedId] = useState<string>("");
   const [incidentType, setIncidentType] =
     useState<SafeguardingIncident["incidentType"]>("إهمال");
-  const [incidentDate, setIncidentDate] = useState("2026-12-11T13:30");
+  const [incidentDate, setIncidentDate] = useState("2026-12-14T20:30");
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
   const [witnesses, setWitnesses] = useState("");
@@ -81,79 +81,86 @@ export function QuickSafeguardingModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0f172a]/35 backdrop-blur-[2px] flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl border border-[#cfdbe6] shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto">
-        {/* Clean Light Header with Terracotta Brand Accent */}
-        <div className="h-1.5 w-full bg-gradient-to-l from-[#e86f25] to-[#d95d14]" />
-        <div className="sticky top-0 z-10 bg-gradient-to-l from-[#fef3eb]/85 via-white to-white border-b border-[#e4ecf3] px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#e86f25] to-[#d4570e] text-white flex items-center justify-center shrink-0 shadow-sm">
+    <div className="fixed inset-0 z-50 bg-[#1a2736]/35 backdrop-blur-[3px] flex items-center justify-center p-4">
+      <div className="bg-white rounded-[26px] shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto border border-[#edf0f5]">
+        {/* Soft Warm-Peach Bento Modal Header */}
+        <div className="sticky top-0 z-10 bg-gradient-to-l from-[#fde9d9]/75 via-[#fef5ee] to-white px-6 py-5 border-b border-[#f3ebe4] flex items-center justify-between">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-[#e86f25] text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_-3px_rgba(232,111,37,0.4)]">
               <ShieldAlert className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold text-[#9c3f08]">
-                  بروتوكول الصون الموحّد • Blue Data
+                <span className="text-[11px] font-bold text-[#c85310]">
+                  بروتوكول الصون • Blue Data
                 </span>
-                <span className="font-mono-code text-[10px] font-bold px-2 py-0.5 rounded bg-[#f2f9e4] text-[#4c6910] border border-[#cde2a0]">
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#f0f8e2] text-[#4f7212]">
                   AES-256-GCM
                 </span>
               </div>
-              <h2 className="text-base font-bold text-[#131b24] mt-0.5">
-                إيداع بلاغ واقعة صون وحماية طفل
+              <h2 className="text-lg font-bold text-[#1a2736] mt-0.5">
+                إبلاغ سريع عن واقعة صون
               </h2>
             </div>
           </div>
+
           <button
             onClick={closeQuickReport}
-            className="p-1.5 rounded-lg text-[#64748b] hover:text-[#131b24] hover:bg-[#f2f6fa] cursor-pointer"
+            className="w-9 h-9 rounded-full bg-white/80 hover:bg-[#f4f5f9] text-[#526275] flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div className="rounded-lg bg-[#f7fafc] border border-[#dce5ee] px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-[#3b4a59]">
-            <KeyRound className="w-4 h-4 text-[#009ec0] shrink-0" />
-            <span>
-              يُشفّر الوصف والشهود عبر الخادم قبل الحفظ، وتُسقط صلاحية القراءة عن
-              حسابك فور الإرسال لحماية سرية البلاغ.
+        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+          {/* Encryption Assurance Pill */}
+          <div className="rounded-2xl bg-[#f4f5f9] px-4 py-3 flex items-center gap-3 text-xs text-[#526275]">
+            <div className="w-7 h-7 rounded-full bg-white text-[#00a5c8] flex items-center justify-center shrink-0 shadow-2xs">
+              <KeyRound className="w-3.5 h-3.5" />
+            </div>
+            <span className="leading-relaxed">
+              يُشفّر البلاغ تلقائياً عبر الخادم قبل الحفظ، ويُحجب محتواه عن حسابك
+              فور الإرسال ليبقى متاحاً لـ <strong>مسؤول الصون (DSL)</strong> فقط.
             </span>
           </div>
 
+          {/* Soft Immediate Danger Switch */}
           <div
             className={cn(
-              "rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors",
-              isImmediateDanger
-                ? "bg-red-50 border-red-300"
-                : "bg-[#fef3eb]/65 border-[#f5cda9]"
+              "rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors",
+              isImmediateDanger ? "bg-red-50 ring-1 ring-red-200" : "bg-[#fef2ea]/75"
             )}
           >
-            <div className="flex items-start gap-2.5">
-              <AlertTriangle
+            <div className="flex items-start gap-3">
+              <div
                 className={cn(
-                  "w-4 h-4 shrink-0 mt-0.5",
-                  isImmediateDanger ? "text-red-600" : "text-[#e0631a]"
+                  "w-9 h-9 rounded-xl flex items-center justify-center shrink-0",
+                  isImmediateDanger
+                    ? "bg-red-600 text-white"
+                    : "bg-white text-[#e86f25]"
                 )}
-              />
+              >
+                <AlertTriangle className="w-4 h-4" />
+              </div>
               <div>
-                <div className="text-xs font-bold text-[#131b24]">
-                  01. هل يوجد خطر جسدي أو أمني فوري على الطفل الآن؟
+                <div className="text-xs font-bold text-[#1a2736]">
+                  هل الطفل في خطر فوري الآن؟
                 </div>
-                <div className="text-[11px] text-[#64748b] mt-0.5">
-                  تفعيل هذا الخيار يطلق استدعاء طوارئ عاجل لمسؤول الصون (DSL).
+                <div className="text-[11px] text-[#526275] mt-0.5">
+                  عند التفعيل يُرسل تنبيه طوارئ مباشر لمسؤول الصون (DSL).
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+
+            <div className="inline-flex rounded-full bg-white p-1 shadow-2xs shrink-0 self-start sm:self-auto">
               <button
                 type="button"
                 onClick={() => setIsImmediateDanger(true)}
                 className={cn(
-                  "h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer",
+                  "h-8 px-4 rounded-full text-xs font-bold transition-all cursor-pointer",
                   isImmediateDanger
-                    ? "bg-red-600 text-white border-red-700"
-                    : "bg-white text-[#3b4a59] border-[#cfdbe6]"
+                    ? "bg-red-600 text-white"
+                    : "text-[#526275] hover:text-[#1a2736]"
                 )}
               >
                 نعم — طوارئ
@@ -162,10 +169,10 @@ export function QuickSafeguardingModal() {
                 type="button"
                 onClick={() => setIsImmediateDanger(false)}
                 className={cn(
-                  "h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer",
+                  "h-8 px-4 rounded-full text-xs font-bold transition-all cursor-pointer",
                   !isImmediateDanger
-                    ? "bg-[#131b24] text-white border-[#131b24]"
-                    : "bg-white text-[#3b4a59] border-[#cfdbe6]"
+                    ? "bg-[#24384d] text-white"
+                    : "text-[#526275] hover:text-[#1a2736]"
                 )}
               >
                 لا
@@ -173,17 +180,18 @@ export function QuickSafeguardingModal() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {/* Clean Borderless-Feel Soft Inputs */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-[#3b4a59] mb-1">
-                02. ارتباط البلاغ بملف مستفيد
+              <label className="block text-xs font-bold text-[#526275] mb-1.5">
+                ارتباط البلاغ بملف طفل
               </label>
               <select
                 value={relatedId}
                 onChange={(e) => setRelatedId(e.target.value)}
-                className="w-full h-9 rounded-lg border border-[#cfdbe6] bg-white px-3 text-xs font-semibold focus:outline-none focus:border-[#e0631a]"
+                className="w-full h-11 rounded-2xl bg-[#f4f5f9] focus:bg-white border border-transparent focus:border-[#00a5c8] px-4 text-xs font-semibold text-[#1a2736] focus:outline-none transition-all"
               >
-                <option value="">بلاغ عام / مدونة سلوك (غير مرتبط بملف طفل)</option>
+                <option value="">بلاغ عام / مدونة سلوك (غير مرتبط بطفل)</option>
                 {beneficiaries.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.caseCode} — {b.fullName}
@@ -193,8 +201,8 @@ export function QuickSafeguardingModal() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#3b4a59] mb-1">
-                تصنيف الواقعة *
+              <label className="block text-xs font-bold text-[#526275] mb-1.5">
+                نوع الواقعة *
               </label>
               <select
                 value={incidentType}
@@ -203,7 +211,7 @@ export function QuickSafeguardingModal() {
                     e.target.value as SafeguardingIncident["incidentType"]
                   )
                 }
-                className="w-full h-9 rounded-lg border border-[#cfdbe6] bg-white px-3 text-xs font-semibold focus:outline-none focus:border-[#e0631a]"
+                className="w-full h-11 rounded-2xl bg-[#f4f5f9] focus:bg-white border border-transparent focus:border-[#00a5c8] px-4 text-xs font-semibold text-[#1a2736] focus:outline-none transition-all"
               >
                 {(dropdownConfig.incidentTypes.length > 0
                   ? dropdownConfig.incidentTypes
@@ -217,106 +225,103 @@ export function QuickSafeguardingModal() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#3b4a59] mb-1">
-                تاريخ ووقت الرصد *
+              <label className="block text-xs font-bold text-[#526275] mb-1.5">
+                تاريخ ووقت الواقعة *
               </label>
               <input
                 type="datetime-local"
                 required
                 value={incidentDate}
                 onChange={(e) => setIncidentDate(e.target.value)}
-                className="w-full h-9 rounded-lg border border-[#cfdbe6] px-3 text-xs font-mono-code focus:outline-none focus:border-[#e0631a]"
+                className="w-full h-11 rounded-2xl bg-[#f4f5f9] focus:bg-white border border-transparent focus:border-[#00a5c8] px-4 text-xs font-medium text-[#1a2736] focus:outline-none transition-all tabular-nums"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#3b4a59] mb-1">
-                موقع الواقعة بالتحديد *
+              <label className="block text-xs font-bold text-[#526275] mb-1.5">
+                مكان الواقعة *
               </label>
               <input
                 required
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                placeholder="مثال: القاعة التدريبية / محيط المدرسة"
-                className="w-full h-9 rounded-lg border border-[#cfdbe6] px-3 text-xs focus:outline-none focus:border-[#e0631a]"
+                placeholder="مثال: المركز المجتمعي / دمشق"
+                className="w-full h-11 rounded-2xl bg-[#f4f5f9] focus:bg-white border border-transparent focus:border-[#00a5c8] px-4 text-xs text-[#1a2736] focus:outline-none transition-all"
               />
             </div>
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-bold text-[#3b4a59]">
-                03. الإفادة الموضوعية الدقيقة لما شوهد أو سُمع *
-              </label>
-              <span className="font-mono-code text-[10px] text-[#006a82]">
-                encryptedDescription
-              </span>
-            </div>
+            <label className="block text-xs font-bold text-[#526275] mb-1.5">
+              وصف موضوعي ودقيق لما حدث أو شوهد * (يُشفر تلقائياً)
+            </label>
             <textarea
               required
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="دوّن الوقائع المجرّدة والأقوال كما وردت دون تأويل شخصي..."
-              className="w-full rounded-lg border border-[#cfdbe6] p-3 text-xs leading-relaxed focus:outline-none focus:border-[#e0631a]"
+              placeholder="دوّن الوقائع بدقة وموضوعية دون استنتاجات شخصية..."
+              className="w-full rounded-2xl bg-[#f4f5f9] focus:bg-white border border-transparent focus:border-[#e86f25] p-4 text-sm text-[#1a2736] leading-relaxed focus:outline-none transition-all"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#3b4a59] mb-1">
-              بيانات الشهود الحاضرين (إن وجدوا — تُشفر أيضاً)
+            <label className="block text-xs font-bold text-[#526275] mb-1.5">
+              أسماء الشهود (إن وجدوا — تُشفر أيضاً)
             </label>
             <input
               value={witnesses}
               onChange={(e) => setWitnesses(e.target.value)}
-              placeholder="الأسماء والصفة الوظيفية أو وسيلة التواصل"
-              className="w-full h-9 rounded-lg border border-[#cfdbe6] px-3 text-xs focus:outline-none focus:border-[#e0631a]"
+              placeholder="الأسماء ووسيلة التواصل إن وجدت"
+              className="w-full h-11 rounded-2xl bg-[#f4f5f9] focus:bg-white border border-transparent focus:border-[#00a5c8] px-4 text-xs text-[#1a2736] focus:outline-none transition-all"
             />
           </div>
 
-          <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
-            <label className="inline-flex items-center gap-2 text-xs font-bold text-[#3b4a59] cursor-pointer">
+          {/* Anonymity & Attachment Pills */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <label className="inline-flex items-center gap-2.5 text-xs font-semibold text-[#526275] cursor-pointer">
               <input
                 type="checkbox"
                 checked={isAnonymous}
                 onChange={(e) => setIsAnonymous(e.target.checked)}
-                className="accent-[#e0631a]"
+                className="accent-[#e86f25] w-4 h-4"
               />
-              <EyeOff className="w-3.5 h-3.5 text-[#64748b]" />
-              <span>حجب هويتي عن سجل التحقيق (بلاغ محمي الهوية)</span>
+              <EyeOff className="w-4 h-4 text-[#8a97a8]" />
+              <span>إخفاء هويتي عن المحقق (بلاغ مجهول)</span>
             </label>
 
             <button
               type="button"
               onClick={() => setHasAttachment((v) => !v)}
               className={cn(
-                "h-8 px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer",
+                "h-9 px-4 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer",
                 hasAttachment
-                  ? "bg-[#eaf8fc] border-[#009ec0] text-[#006a82]"
-                  : "border-[#cfdbe6] text-[#526273] hover:bg-[#f7fafc]"
+                  ? "bg-[#e6f7fb] text-[#007591]"
+                  : "bg-[#f4f5f9] text-[#526275] hover:bg-[#ebedf4]"
               )}
             >
               <Paperclip className="w-3.5 h-3.5" />
               <span>
-                {hasAttachment ? "مرفق دليل (1 ملف مشفر)" : "إرفاق قرينة / صورة"}
+                {hasAttachment ? "مرفق دليل (1 ملف مشفر)" : "إرفاق دليل / صورة"}
               </span>
             </button>
           </div>
 
-          <div className="pt-4 border-t border-[#e4ecf3] flex items-center justify-end gap-2">
+          {/* Rounded-Full Action Footer */}
+          <div className="pt-4 border-t border-[#f1f3f8] flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={closeQuickReport}
-              className="h-9 px-4 rounded-lg border border-[#cfdbe6] text-xs font-bold text-[#526273] hover:bg-[#f7fafc] cursor-pointer"
+              className="h-10 px-5 rounded-full bg-[#f4f5f9] hover:bg-[#ebedf4] text-xs font-bold text-[#526275] cursor-pointer"
             >
               إلغاء
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="h-9 px-5 rounded-lg bg-gradient-to-b from-[#e86f25] to-[#d95d14] hover:from-[#de641b] hover:to-[#c6510e] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-60"
+              className="h-10 px-6 rounded-full bg-[#24384d] hover:bg-[#1a2b3c] text-white text-xs font-bold inline-flex items-center gap-2 shadow-[0_6px_16px_-4px_rgba(36,56,77,0.4)] cursor-pointer disabled:opacity-60"
             >
-              <Lock className="w-3.5 h-3.5" />
+              <Lock className="w-3.5 h-3.5 text-[#f2a272]" />
               <span>
                 {submitting ? "جاري التشفير والإرسال..." : "تشفير وإيداع البلاغ"}
               </span>
