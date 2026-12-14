@@ -43,6 +43,7 @@ import {
 } from "@/app/actions/admin";
 
 export type ActiveSection =
+  | "dashboard"
   | "cases"
   | "case_detail"
   | "safeguarding"
@@ -200,7 +201,7 @@ function defaultSectionForRole(role: UserRole): ActiveSection {
   if (role === "safeguarding_lead") return "safeguarding";
   if (role === "meal_officer") return "meal";
   if (role === "system_admin") return "admin";
-  return "cases";
+  return "dashboard";
 }
 
 async function syncSessionCookie(user: AppUser) {
@@ -227,7 +228,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [dropdownConfig, setDropdownConfig] = useState<SystemDropdownsConfig>(
     DEFAULT_DROPDOWNS_CONFIG
   );
-  const [activeSection, setActiveSection] = useState<ActiveSection>("cases");
+  const [activeSection, setActiveSection] = useState<ActiveSection>("dashboard");
   const [selectedBeneficiaryId, setSelectedBeneficiaryId] = useState<string | null>(
     INITIAL_BENEFICIARIES[0].id
   );

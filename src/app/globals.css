@@ -1,36 +1,33 @@
 @import "tailwindcss";
 
 :root {
-  /* High-Clarity 3-Layer Enterprise Surface System */
-  --canvas: #eaf0f6;
+  /* Soft Warm-Neutral Bento Canvas (Reference-Matched) */
+  --canvas: #f4f5f9;
   --surface: #ffffff;
-  --surface-tint: #f2f6fa;
+  --surface-soft: #f7f8fc;
 
-  --sidebar-bg: #0e3140;
-  --sidebar-hover: #154255;
-  --sidebar-active: #009ec0;
+  --ink-primary: #1a2736;
+  --ink-secondary: #526275;
+  --ink-muted: #8a97a8;
 
-  --ink-primary: #0f2532;
-  --ink-secondary: #3b5263;
-  --ink-muted: #647b8c;
+  --line-subtle: #edf0f5;
+  --line-default: #e2e7f0;
 
-  --line-subtle: #dde6ef;
-  --line-default: #cbd7e3;
+  /* Child Guardians Signature Brand Colors */
+  --cg-cyan: #00a5c8;
+  --cg-cyan-dark: #007591;
+  --cg-cyan-soft: #e6f7fb;
 
-  /* Child Guardians Signature Palette */
-  --cg-cyan: #009ec0;
-  --cg-cyan-bright: #00b4d8;
-  --cg-cyan-dark: #006e88;
-  --cg-cyan-soft: #e4f7fc;
-
-  --cg-lime: #84b328;
-  --cg-lime-bright: #9bc53d;
-  --cg-lime-dark: #4f7011;
-  --cg-lime-soft: #eef8dc;
+  --cg-lime: #88b82e;
+  --cg-lime-dark: #4f7212;
+  --cg-lime-soft: #f0f8e2;
 
   --cg-orange: #e86f25;
-  --cg-orange-dark: #b44808;
-  --cg-orange-soft: #fdeee3;
+  --cg-orange-dark: #b84909;
+  --cg-orange-soft: #fef2ea;
+
+  --cg-navy: #24384d;
+  --cg-navy-deep: #1b2c3d;
 }
 
 @theme inline {
@@ -68,29 +65,29 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Crisp High-Contrast Surface Panel */
+/* Signature Soft Bento Card — Reference-Matched */
 .surface-panel {
   background: #ffffff;
-  border: 1px solid #d3dfe9;
-  border-radius: 14px;
-  box-shadow: 0 1px 3px rgba(14, 49, 64, 0.06), 0 6px 16px -6px rgba(14, 49, 64, 0.06);
+  border: 1px solid #eef0f6;
+  border-radius: 20px;
+  box-shadow: 0 2px 14px rgba(26, 39, 54, 0.035);
 }
 
-/* Scrollbars */
+/* Subtle Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #e4ecf3;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #b5c6d6;
+  background: #d5dce6;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #8ea5ba;
+  background: #b4c0cf;
 }

@@ -4,6 +4,7 @@ import React from "react";
 import { useApp } from "@/context/AppContext";
 import { LoginView } from "@/components/LoginView";
 import { AppShell } from "@/components/AppShell";
+import { DashboardHomeView } from "@/components/DashboardHomeView";
 import { CasesListView } from "@/components/CasesListView";
 import { CaseDetailView } from "@/components/CaseDetailView";
 import { SafeguardingDashboardView } from "@/components/SafeguardingDashboardView";
@@ -20,6 +21,7 @@ export default function HomePage() {
 
   return (
     <AppShell>
+      {activeSection === "dashboard" && <DashboardHomeView />}
       {activeSection === "cases" && <CasesListView />}
       {activeSection === "case_detail" && <CaseDetailView />}
       {activeSection === "safeguarding" && <SafeguardingDashboardView />}
