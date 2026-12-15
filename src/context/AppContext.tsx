@@ -18,13 +18,7 @@ import {
   UrgentAlert,
   UserRole,
 } from "@/types";
-import {
-  INITIAL_AUDIT_LOGS,
-  INITIAL_BENEFICIARIES,
-  INITIAL_SAFEGUARDING_INCIDENTS,
-  MOCK_USERS,
-  ROLE_META,
-} from "@/data/mock-data";
+import { MOCK_USERS, ROLE_META } from "@/data/mock-data";
 import {
   acknowledgeAlertAction,
   addChronologyEntryAction,
@@ -239,31 +233,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
   const [activeSection, setActiveSection] = useState<ActiveSection>("dashboard");
   const [selectedBeneficiaryId, setSelectedBeneficiaryId] = useState<string | null>(
-    INITIAL_BENEFICIARIES[0].id
+    null
   );
-  const [openCaseTabIds, setOpenCaseTabIds] = useState<string[]>([
-    INITIAL_BENEFICIARIES[0].id,
-    INITIAL_BENEFICIARIES[2].id,
-  ]);
+  const [openCaseTabIds, setOpenCaseTabIds] = useState<string[]>([]);
 
-  const [beneficiaries, setBeneficiaries] =
-    useState<Beneficiary[]>(INITIAL_BENEFICIARIES);
+  const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
   const [deletedBeneficiaryIds, setDeletedBeneficiaryIds] = useState<string[]>([]);
-  const [incidents, setIncidents] = useState<SafeguardingIncident[]>(
-    INITIAL_SAFEGUARDING_INCIDENTS
-  );
-  const [urgentAlerts, setUrgentAlerts] = useState<UrgentAlert[]>([
-    {
-      id: "alrt-1",
-      incidentId: "sg-201",
-      incidentCode: "SG-2026-0014",
-      incidentType: "إهمال",
-      location: "محيط المدرسة / الحي السكني",
-      createdAt: "2026-12-10 10:12",
-      acknowledged: false,
-    },
-  ]);
-  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(INITIAL_AUDIT_LOGS);
+  const [incidents, setIncidents] = useState<SafeguardingIncident[]>([]);
+  const [urgentAlerts, setUrgentAlerts] = useState<UrgentAlert[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
 
   const [quickReportOpen, setQuickReportOpen] = useState(false);
   const [quickReportBeneficiaryId, setQuickReportBeneficiaryId] = useState<
@@ -284,15 +262,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (cancelled) return;
       if (res.status === "connected") {
         setDbStatus("connected");
-        if (res.users.length > 0) setUsers(res.users);
+        if (res.users.length > 0) {
+          setUsers(res.users);
+          // Sync currentUser UID to real Supabase UUID profile if still on initial placeholder ID
+          const matchingRealUser = res.users.find(
+            (u) => u.email === currentUser.email || u.role === currentUser.role
+          );
+          if (matchingRealUser && matchingRealUser.uid !== currentUser.uid) {
+            setCurrentUser(matchingRealUser);
+          }
+        }
         if (res.dropdownConfig) setDropdownConfig(res.dropdownConfig);
         setBeneficiaries(res.beneficiaries);
         if (res.beneficiaries.length > 0) {
           setSelectedBeneficiaryId((prev) => prev || res.beneficiaries[0].id);
+        } else {
+          setSelectedBeneficiaryId(null);
+          setOpenCaseTabIds([]);
         }
         if (currentUser.role === "safeguarding_lead") {
           setIncidents(res.incidents);
           setUrgentAlerts(res.urgentAlerts);
+        } else {
+          setIncidents([]);
+          setUrgentAlerts([]);
         }
         setAuditLogs(res.auditLogs);
       } else {
@@ -462,9 +455,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const addBeneficiary: AppContextValue["addBeneficiary"] = (data) => {
     const nextNum = String(beneficiaries.length + 1).padStart(4, "0");
+    const tempId = `ben-${Date.now()}`;
     const created: Beneficiary = {
       ...data,
-      id: `ben-${Date.now()}`,
+      id: tempId,
       caseCode: `CH-2026-${nextNum}`,
       createdAt: nowFormatted().split(" ")[0],
       updatedAt: nowFormatted().split(" ")[0],
@@ -499,6 +493,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updatedAt: created.updatedAt,
       },
       callerRole: currentUser.role,
+    }).then((res) => {
+      if (res.ok && res.id && res.id !== tempId) {
+        const realId = res.id;
+        setBeneficiaries((prev) =>
+          prev.map((b) => (b.id === tempId ? { ...b, id: realId } : b))
+        );
+        setSelectedBeneficiaryId((prev) => (prev === tempId ? realId : prev));
+        setOpenCaseTabIds((prev) =>
+          prev.map((id) => (id === tempId ? realId : id))
+        );
+      }
     });
 
     logAudit("EDIT_CASE", created.caseCode, `إنشاء سجل حالة جديد ${created.caseCode}`);

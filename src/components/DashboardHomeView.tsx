@@ -16,23 +16,22 @@ import { useApp } from "@/context/AppContext";
 import { STAGE_META } from "@/data/mock-data";
 import { cn } from "@/lib/utils";
 
-const MONTHLY_STATS = [
-  { month: "يناير", cases: 8 },
-  { month: "فبراير", cases: 11 },
-  { month: "مارس", cases: 9 },
-  { month: "أبريل", cases: 14 },
-  { month: "مايو", cases: 12 },
-  { month: "يونيو", cases: 16 },
-  { month: "يوليو", cases: 15 },
-  { month: "أغسطس", cases: 19 },
-  { month: "سبتمبر", cases: 18 },
-  { month: "أكتوبر", cases: 23 },
-  { month: "نوفمبر", cases: 21 },
-  { month: "ديسمبر", cases: 26 },
+const MONTH_LABELS = [
+  "يناير",
+  "فبراير",
+  "مارس",
+  "أبريل",
+  "مايو",
+  "يونيو",
+  "يوليو",
+  "أغسطس",
+  "سبتمبر",
+  "أكتوبر",
+  "نوفمبر",
+  "ديسمبر",
 ];
 
 const WEEKDAYS = ["س", "ح", "ن", "ث", "ر", "خ", "ج"];
-const SESSION_DAYS = new Set([6, 8, 10, 14, 18, 22, 26]);
 
 export function DashboardHomeView() {
   const {
@@ -59,9 +58,54 @@ export function DashboardHomeView() {
 
   const maleCount = list.filter((b) => b.gender === "male").length;
   const femaleCount = list.filter((b) => b.gender === "female").length;
-  const totalChildren = Math.max(1, maleCount + femaleCount);
-  const malePct = Math.round((maleCount / totalChildren) * 1000) / 10;
-  const femalePct = Math.round((femaleCount / totalChildren) * 1000) / 10;
+  const totalChildren = maleCount + femaleCount;
+  const malePct =
+    totalChildren > 0 ? Math.round((maleCount / totalChildren) * 1000) / 10 : 0;
+  const femalePct =
+    totalChildren > 0
+      ? Math.round((femaleCount / totalChildren) * 1000) / 10
+      : 0;
+
+  // Dynamic Monthly Intake computed strictly from live Supabase records
+  const monthlyStats = useMemo(() => {
+    const counts = new Array(12).fill(0);
+    list.forEach((b) => {
+      const m = parseInt((b.createdAt || "").split("-")[1] || "0", 10);
+      if (m >= 1 && m <= 12) counts[m - 1] += 1;
+    });
+    return MONTH_LABELS.map((month, idx) => ({ month, cases: counts[idx] }));
+  }, [list]);
+  const maxMonthlyCount = Math.max(1, ...monthlyStats.map((m) => m.cases));
+
+  // Dynamic Session Days & Agenda from live Supabase follow-up sessions
+  const liveSessions = useMemo(() => {
+    return list.flatMap((b) =>
+      b.sessions.map((s) => ({
+        time: s.sessionDate,
+        title: `${b.fullName} — ${s.summary}`,
+        sub: `${b.location.governorate}، ${b.location.area}`,
+        sessionType: s.sessionType,
+        day: parseInt((s.sessionDate || "").split("-")[2] || "0", 10),
+      }))
+    );
+  }, [list]);
+
+  const sessionDays = useMemo(() => {
+    const s = new Set<number>();
+    liveSessions.forEach((item) => {
+      if (item.day >= 1 && item.day <= 31) s.add(item.day);
+    });
+    return s;
+  }, [liveSessions]);
+
+  const scheduleItems = useMemo(() => {
+    if (calendarTab === "visits") {
+      return liveSessions
+        .filter((s) => s.sessionType === "home_visit")
+        .slice(0, 3);
+    }
+    return liveSessions.slice(0, 3);
+  }, [calendarTab, liveSessions]);
 
   // Donut math
   const r = 54;
@@ -84,38 +128,6 @@ export function DashboardHomeView() {
     cells.push({ day: 1, currentMonth: false });
     return cells;
   }, []);
-
-  const scheduleItems =
-    calendarTab === "today"
-      ? [
-          {
-            time: "09:30",
-            title: "زيارة منزلية — يوسف محمود السالم",
-            sub: "الميدان، دمشق • متابعة خطة الرعاية",
-          },
-          {
-            time: "11:30",
-            title: "اجتماع مراجعة الحالات الحرجة",
-            sub: "مكتب الإشراف • د. طارق المنصور",
-          },
-          {
-            time: "14:00",
-            title: "اتصال متابعة — سلمى خالد النجار",
-            sub: "الفرقان، حلب • تقييم الدعم التعليمي",
-          },
-        ]
-      : [
-          {
-            time: "10:00",
-            title: "زيارة ميدانية — عمر رامي الحسين",
-            sub: "جرمانا، ريف دمشق • تقييم خطورة",
-          },
-          {
-            time: "13:00",
-            title: "تنسيق إحالة طبية — مركز الأمل",
-            sub: "متابعة قبول الجلسات النفسية",
-          },
-        ];
 
   return (
     <div className="space-y-6">
@@ -260,8 +272,8 @@ export function DashboardHomeView() {
                     استقبال الحالات الشهري
                   </h2>
                   <p className="text-xs text-[#8a97a8] mt-0.5">
-                    إجمالي الحالات المسجلة خلال عام 2026:{" "}
-                    <strong className="text-[#1a2736]">192 حالة</strong>
+                    إجمالي الحالات المسجلة في قاعدة البيانات:{" "}
+                    <strong className="text-[#1a2736]">{list.length} حالة</strong>
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#526275]">
@@ -280,9 +292,12 @@ export function DashboardHomeView() {
                     <div className="border-t border-dashed border-[#edf0f5]" />
                   </div>
 
-                  {MONTHLY_STATS.map((item, idx) => {
-                    const heightPct = Math.round((item.cases / 28) * 100);
-                    const isLatest = idx === MONTHLY_STATS.length - 1;
+                  {monthlyStats.map((item, idx) => {
+                    const heightPct =
+                      item.cases > 0
+                        ? Math.max(12, Math.round((item.cases / maxMonthlyCount) * 100))
+                        : 4;
+                    const isLatest = idx === monthlyStats.length - 1;
                     return (
                       <div
                         key={item.month}
@@ -294,7 +309,9 @@ export function DashboardHomeView() {
                         <div
                           className={cn(
                             "w-full max-w-[18px] rounded-t-full transition-all",
-                            isLatest
+                            item.cases === 0
+                              ? "bg-[#edf0f5]"
+                              : isLatest
                               ? "bg-[#e86f25]"
                               : idx % 3 === 0
                               ? "bg-[#88b82e]/85"
@@ -307,7 +324,7 @@ export function DashboardHomeView() {
                   })}
                 </div>
                 <div className="flex items-center justify-between pt-2 text-[10px] font-medium text-[#8a97a8]">
-                  {MONTHLY_STATS.map((item) => (
+                  {monthlyStats.map((item) => (
                     <span key={item.month} className="flex-1 text-center truncate">
                       {item.month.slice(0, 3)}
                     </span>
@@ -416,7 +433,23 @@ export function DashboardHomeView() {
             </div>
 
             <div className="divide-y divide-[#f3f5f9]">
-              {list.slice(0, 4).map((ben, idx) => {
+              {list.length === 0 ? (
+                <div className="py-10 text-center space-y-3">
+                  <p className="text-sm text-[#8a97a8]">
+                    قاعدة البيانات جاهزة وفارغة — لم يتم تسجيل أي حالة طفل بعد.
+                  </p>
+                  {currentUser.role !== "meal_officer" &&
+                    currentUser.role !== "system_admin" && (
+                      <button
+                        onClick={() => setActiveSection("cases")}
+                        className="h-9 px-5 rounded-full bg-[#00a5c8] hover:bg-[#008fae] text-white text-xs font-bold cursor-pointer"
+                      >
+                        + تسجيل أول حالة طفل
+                      </button>
+                    )}
+                </div>
+              ) : (
+                list.slice(0, 4).map((ben, idx) => {
                 const avatarColors = [
                   "bg-[#88b82e] text-white",
                   "bg-[#00a5c8] text-white",
@@ -482,7 +515,7 @@ export function DashboardHomeView() {
                     </div>
                   </div>
                 );
-              })}
+              }))}
             </div>
           </div>
         </div>
@@ -518,7 +551,7 @@ export function DashboardHomeView() {
               >
                 <span>اليوم</span>
                 <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#f4f5f9] text-[#1a2736]">
-                  3
+                  {liveSessions.length}
                 </span>
               </button>
               <button
@@ -532,7 +565,7 @@ export function DashboardHomeView() {
               >
                 <span>زيارات ميدانية</span>
                 <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/15">
-                  2
+                  {liveSessions.filter((s) => s.sessionType === "home_visit").length}
                 </span>
               </button>
             </div>
@@ -561,7 +594,7 @@ export function DashboardHomeView() {
                 {calendarCells.map((cell, idx) => {
                   const isSelected = cell.currentMonth && cell.day === selectedDay;
                   const hasEvent =
-                    cell.currentMonth && SESSION_DAYS.has(cell.day);
+                    cell.currentMonth && sessionDays.has(cell.day);
                   return (
                     <button
                       key={idx}
@@ -591,21 +624,27 @@ export function DashboardHomeView() {
               <div className="text-[11px] font-semibold text-white/60">
                 المواعيد المجدولة — {selectedDay} ديسمبر
               </div>
-              {scheduleItems.map((item, i) => (
-                <div key={i} className="flex items-start gap-3">
-                  <span className="text-[11px] font-bold text-[#f2a272] tabular-nums pt-0.5 shrink-0">
-                    {item.time}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-white truncate">
-                      {item.title}
-                    </div>
-                    <div className="text-[11px] text-white/60 truncate mt-0.5">
-                      {item.sub}
+              {scheduleItems.length === 0 ? (
+                <div className="text-xs text-white/60 py-2">
+                  لا توجد جلسات متابعة مسجلة بعد في قاعدة البيانات.
+                </div>
+              ) : (
+                scheduleItems.map((item, i) => (
+                  <div key={i} className="flex items-start gap-3">
+                    <span className="text-[11px] font-bold text-[#f2a272] tabular-nums pt-0.5 shrink-0">
+                      {item.time}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white truncate">
+                        {item.title}
+                      </div>
+                      <div className="text-[11px] text-white/60 truncate mt-0.5">
+                        {item.sub}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
 

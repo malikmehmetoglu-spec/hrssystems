@@ -20,13 +20,13 @@ import {
   X,
 } from "lucide-react";
 import { ActiveSection, useApp } from "@/context/AppContext";
-import { MOCK_USERS } from "@/data/mock-data";
 import { UserRole } from "@/types";
 import { cn } from "@/lib/utils";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     currentUser,
+    users,
     switchRole,
     logout,
     activeSection,
@@ -440,7 +440,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <Lock className="w-3.5 h-3.5 text-[#00a5c8]" />
                     </div>
                     <div className="p-1.5 space-y-0.5">
-                      {MOCK_USERS.map((u) => {
+                      {users.map((u) => {
                         const active = u.role === currentUser.role;
                         return (
                           <button
