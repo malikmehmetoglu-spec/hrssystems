@@ -26,14 +26,21 @@ import {
   ROLE_META,
 } from "@/data/mock-data";
 import {
+  acknowledgeAlertAction,
   addChronologyEntryAction,
   submitSafeguardingReportAction,
   updateIncidentStatusAction,
 } from "@/app/actions/safeguarding";
 import {
+  addAssessmentAction,
+  addAttachmentAction,
+  addCarePlanAction,
+  addReferralAction,
+  addSessionAction,
   createBeneficiaryAction,
   softDeleteBeneficiaryAction,
   updateBeneficiaryStageAction,
+  updateCarePlanStatusAction,
 } from "@/app/actions/cases";
 import {
   createEmployeeAccountAction,
@@ -41,6 +48,7 @@ import {
   toggleEmployeeActiveAction,
   updateEmployeeRoleAction,
 } from "@/app/actions/admin";
+import { loadWorkspaceFromSupabaseAction } from "@/app/actions/bootstrap";
 
 export type ActiveSection =
   | "dashboard"
@@ -181,6 +189,7 @@ interface AppContextValue {
 
   isOfflineMode: boolean;
   setIsOfflineMode: (val: boolean) => void;
+  dbStatus: "loading" | "connected" | "needs_schema" | "unconfigured";
   toastMessage: string | null;
   showToast: (msg: string) => void;
 }
@@ -262,11 +271,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   >(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [isOfflineMode, setIsOfflineMode] = useState(false);
+  const [dbStatus, setDbStatus] = useState<
+    "loading" | "connected" | "needs_schema" | "unconfigured"
+  >("loading");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Sync initial session cookie on mount
+  // Sync session cookie & load live workspace from Supabase PostgreSQL
   useEffect(() => {
     void syncSessionCookie(currentUser);
+    let cancelled = false;
+    void loadWorkspaceFromSupabaseAction(currentUser.role).then((res) => {
+      if (cancelled) return;
+      if (res.status === "connected") {
+        setDbStatus("connected");
+        if (res.users.length > 0) setUsers(res.users);
+        if (res.dropdownConfig) setDropdownConfig(res.dropdownConfig);
+        setBeneficiaries(res.beneficiaries);
+        if (res.beneficiaries.length > 0) {
+          setSelectedBeneficiaryId((prev) => prev || res.beneficiaries[0].id);
+        }
+        if (currentUser.role === "safeguarding_lead") {
+          setIncidents(res.incidents);
+          setUrgentAlerts(res.urgentAlerts);
+        }
+        setAuditLogs(res.auditLogs);
+      } else {
+        setDbStatus(res.status);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [currentUser]);
 
   const showToast = (msg: string) => {
@@ -551,7 +586,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           : b
       )
     );
-    showToast("تم اعتماد التقييم وتحديث مصفوفة الخطورة");
+    void addAssessmentAction({ beneficiaryId, assessment });
+    showToast("تم اعتماد التقييم وحفظه في Supabase");
   };
 
   const addCarePlanItem = (
@@ -569,7 +605,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           : b
       )
     );
-    showToast("تم إدراج هدف التدخل في خطة الرعاية");
+    void addCarePlanAction({ beneficiaryId, item });
+    showToast("تم إدراج هدف التدخل وحفظه في خطة الرعاية");
   };
 
   const toggleCarePlanStatus = (beneficiaryId: string, planId: string) => {
@@ -578,18 +615,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       in_progress: "completed",
       completed: "pending",
     };
+    const ben = beneficiaries.find((b) => b.id === beneficiaryId);
+    const plan = ben?.carePlans.find((p) => p.id === planId);
+    const nextStatus = plan ? cycle[plan.status] : "in_progress";
     setBeneficiaries((prev) =>
       prev.map((b) =>
         b.id === beneficiaryId
           ? {
               ...b,
               carePlans: b.carePlans.map((p) =>
-                p.id === planId ? { ...p, status: cycle[p.status] } : p
+                p.id === planId ? { ...p, status: nextStatus } : p
               ),
             }
           : b
       )
     );
+    void updateCarePlanStatusAction({ planId, status: nextStatus });
   };
 
   const addSession = (
@@ -610,7 +651,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           : b
       )
     );
-    showToast("تم تدوين محضر جلسة المتابعة في السجل");
+    void addSessionAction({ beneficiaryId, session });
+    showToast("تم تدوين محضر جلسة المتابعة وحفظه");
   };
 
   const addReferral = (
@@ -628,7 +670,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           : b
       )
     );
-    showToast("تم قيد مذكرة الإحالة الخارجية");
+    void addReferralAction({ beneficiaryId, referral });
+    showToast("تم قيد مذكرة الإحالة وحفظها");
   };
 
   const addAttachment = (
@@ -652,13 +695,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           : b
       )
     );
-    showToast("تم حفظ الوثيقة المرفقة في مستودع الملف");
+    void addAttachmentAction({ beneficiaryId, attachment });
+    showToast("تم حفظ الوثيقة المرفقة في قاعدة البيانات");
   };
 
   const acknowledgeAlert = (alertId: string) => {
     setUrgentAlerts((prev) =>
       prev.map((a) => (a.id === alertId ? { ...a, acknowledged: true } : a))
     );
+    void acknowledgeAlertAction(alertId);
   };
 
   const createSafeguardingIncident: AppContextValue["createSafeguardingIncident"] = async (
@@ -860,6 +905,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCommandPaletteOpen,
         isOfflineMode,
         setIsOfflineMode,
+        dbStatus,
         toastMessage,
         showToast,
       }}

@@ -2,49 +2,50 @@
 
 import * as XLSX from "xlsx";
 import { createAnonymizedToken } from "@/lib/crypto";
-import { getAdminDb } from "@/lib/firebase/admin";
+import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { Beneficiary } from "@/types";
 import { STAGE_META } from "@/data/mock-data";
 
 /**
- * Rebuilds the aggregated, anonymized `analytics/summary` document in Firestore
- * so MEAL dashboards get instant metrics without heavy collection scans.
+ * Rebuilds the aggregated, anonymized `analytics_summary` row in Supabase PostgreSQL
  */
 export async function updateAnalyticsSummaryAction() {
-  const adminDb = getAdminDb();
-  if (!adminDb) return { ok: true as const, synced: false };
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return { ok: true as const, synced: false };
 
-  const [benSnap, incSnap] = await Promise.all([
-    adminDb.collection("beneficiaries").where("isDeleted", "==", false).get(),
-    adminDb.collection("safeguarding_incidents").get(),
+  const [{ data: bens }, { data: incs }] = await Promise.all([
+    supabase
+      .from("beneficiaries")
+      .select("stage, risk_level, governorate")
+      .eq("is_deleted", false),
+    supabase.from("safeguarding_incidents").select("status"),
   ]);
 
   const byStage: Record<string, number> = {};
   const byRisk: Record<string, number> = { high: 0, medium: 0, low: 0 };
   const byGovernorate: Record<string, number> = {};
 
-  benSnap.forEach((doc) => {
-    const d = doc.data();
+  (bens || []).forEach((d) => {
     byStage[d.stage] = (byStage[d.stage] || 0) + 1;
-    if (d.riskLevel) byRisk[d.riskLevel] = (byRisk[d.riskLevel] || 0) + 1;
-    const gov = d.location?.governorate || "غير محدد";
+    if (d.risk_level) byRisk[d.risk_level] = (byRisk[d.risk_level] || 0) + 1;
+    const gov = d.governorate || "غير محدد";
     byGovernorate[gov] = (byGovernorate[gov] || 0) + 1;
   });
 
   const incidentsByStatus: Record<string, number> = {};
-  incSnap.forEach((doc) => {
-    const d = doc.data();
+  (incs || []).forEach((d) => {
     incidentsByStatus[d.status] = (incidentsByStatus[d.status] || 0) + 1;
   });
 
-  await adminDb.collection("analytics").doc("summary").set({
-    totalBeneficiaries: benSnap.size,
-    byStage,
-    byRisk,
-    byGovernorate,
-    totalIncidents: incSnap.size,
-    incidentsByStatus,
-    updatedAt: new Date().toISOString(),
+  await supabase.from("analytics_summary").upsert({
+    id: "summary",
+    total_beneficiaries: (bens || []).length,
+    by_stage: byStage,
+    by_risk: byRisk,
+    by_governorate: byGovernorate,
+    total_incidents: (incs || []).length,
+    incidents_by_status: incidentsByStatus,
+    updated_at: new Date().toISOString(),
   });
 
   return { ok: true as const, synced: true };
@@ -62,19 +63,13 @@ export async function generateMealExcelAction(params: {
     "الرمز المرجعي": params.anonymize
       ? createAnonymizedToken(b.caseCode, "CG-ANON")
       : b.caseCode,
-    "اسم المستفيد": params.anonymize
-      ? "[مخفي — Anonymized]"
-      : b.fullName,
-    "الرقم الوطني": params.anonymize
-      ? "[مخفي]"
-      : b.nationalId || "غير مقيد",
+    "اسم المستفيد": params.anonymize ? "[مخفي — Anonymized]" : b.fullName,
+    "الرقم الوطني": params.anonymize ? "[مخفي]" : b.nationalId || "غير مقيد",
     "الجنس": b.gender === "male" ? "ذكر" : "أنثى",
     "العمر": b.age,
     "المحافظة": b.location.governorate,
     "المنطقة": params.anonymize ? "[مخفي]" : b.location.area,
-    "هاتف مقدم الرعاية": params.anonymize
-      ? "***-***-****"
-      : b.caregiver.phone,
+    "هاتف مقدم الرعاية": params.anonymize ? "***-***-****" : b.caregiver.phone,
     "مرحلة الحالة":
       STAGE_META.find((s) => s.key === b.stage)?.shortLabel || b.stage,
     "مستوى الخطورة":

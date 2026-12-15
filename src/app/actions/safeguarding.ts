@@ -5,7 +5,7 @@ import {
   encryptSensitiveText,
   formatCipherPreview,
 } from "@/lib/crypto";
-import { getAdminDb } from "@/lib/firebase/admin";
+import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { getServerSession } from "@/lib/auth/session";
 import { IncidentStatus, SafeguardingIncident } from "@/types";
 import { updateAnalyticsSummaryAction } from "./analytics";
@@ -13,6 +13,8 @@ import { updateAnalyticsSummaryAction } from "./analytics";
 export interface SubmitSafeguardingInput {
   incidentCode: string;
   relatedBeneficiaryId: string | null;
+  relatedBeneficiaryCode?: string;
+  relatedBeneficiaryName?: string;
   incidentType: SafeguardingIncident["incidentType"];
   location: string;
   isImmediateDanger: boolean;
@@ -28,7 +30,7 @@ export interface SubmitSafeguardingInput {
 
 /**
  * Server Action: Encrypts sensitive safeguarding fields with AES-256-GCM
- * BEFORE saving to Firestore. Callable by any active authenticated staff member (Write-Only).
+ * BEFORE saving to Supabase PostgreSQL. Write-Only for active staff.
  */
 export async function submitSafeguardingReportAction(
   input: SubmitSafeguardingInput
@@ -36,7 +38,6 @@ export async function submitSafeguardingReportAction(
   const session = await getServerSession();
   const actorUid = session?.uid || input.actorUid;
 
-  // Real AES-256-GCM encryption on the server
   const encryptedDescription = encryptSensitiveText(input.description);
   const encryptedWitnesses = encryptSensitiveText(
     input.witnesses || "لم يُدوّن شهود"
@@ -46,74 +47,85 @@ export async function submitSafeguardingReportAction(
     : "تم استلام البلاغ وتشفير محتواه بخوارزمية AES-256-GCM عبر الخادم.";
   const encryptedInitialNote = encryptSensitiveText(initialNote);
 
-  const nowIso = new Date().toISOString();
-  const adminDb = getAdminDb();
+  const supabase = getSupabaseAdmin();
+  let persistedId: string | null = null;
 
-  if (adminDb) {
-    const incidentRef = adminDb.collection("safeguarding_incidents").doc();
-    await incidentRef.set({
-      incidentCode: input.incidentCode,
-      relatedBeneficiaryId: input.relatedBeneficiaryId,
-      incidentType: input.incidentType,
-      location: input.location,
-      isImmediateDanger: input.isImmediateDanger,
-      incidentDate: input.incidentDate,
-      encryptedDescription,
-      encryptedWitnesses,
-      status: "new",
-      reportedBy: input.isAnonymous ? "anonymous" : actorUid,
-      isAnonymous: input.isAnonymous,
-      attachmentsCount: input.attachmentsCount,
-      createdAt: nowIso,
-    });
+  if (supabase) {
+    const isUuid = (v?: string | null) =>
+      Boolean(v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v));
 
-    // Initial immutable chronology entry
-    await incidentRef.collection("chronology").add({
-      actionDate: nowIso,
-      actionType: input.isImmediateDanger ? "تقييم طوارئ" : "توثيق دليل",
-      encryptedNotes: encryptedInitialNote,
-      loggedBy: "النظام الآلي (Server Action)",
-      createdAt: nowIso,
-    });
-
-    // Immediate danger alert for DSL
-    if (input.isImmediateDanger) {
-      await adminDb.collection("safeguarding_alerts").add({
-        incidentId: incidentRef.id,
-        incidentCode: input.incidentCode,
-        incidentType: input.incidentType,
+    const { data: created, error } = await supabase
+      .from("safeguarding_incidents")
+      .insert({
+        incident_code: input.incidentCode,
+        related_beneficiary_id: isUuid(input.relatedBeneficiaryId)
+          ? input.relatedBeneficiaryId
+          : null,
+        related_beneficiary_code: input.relatedBeneficiaryCode || null,
+        related_beneficiary_name: input.relatedBeneficiaryName || null,
+        incident_type: input.incidentType,
         location: input.location,
-        acknowledged: false,
-        createdAt: nowIso,
+        is_immediate_danger: input.isImmediateDanger,
+        incident_date: input.incidentDate,
+        encrypted_description: encryptedDescription,
+        encrypted_witnesses: encryptedWitnesses,
+        status: "new",
+        reported_by: input.isAnonymous ? "anonymous" : actorUid,
+        reported_by_name: input.isAnonymous
+          ? "مبلّغ محجوب الهوية"
+          : input.actorName,
+        is_anonymous: input.isAnonymous,
+        attachments_count: input.attachmentsCount,
+      })
+      .select("id")
+      .single();
+
+    if (!error && created) {
+      persistedId = created.id as string;
+
+      await supabase.from("safeguarding_chronology").insert({
+        incident_id: persistedId,
+        action_date: new Date().toISOString().replace("T", " ").slice(0, 16),
+        action_type: input.isImmediateDanger ? "تقييم طوارئ" : "توثيق دليل",
+        encrypted_notes: encryptedInitialNote,
+        logged_by: "محرك التشفير الخادمي (AES-256-GCM)",
       });
+
+      if (input.isImmediateDanger) {
+        await supabase.from("safeguarding_alerts").insert({
+          incident_id: persistedId,
+          incident_code: input.incidentCode,
+          incident_type: input.incidentType,
+          location: input.location,
+          acknowledged: false,
+        });
+      }
+
+      await supabase.from("audit_logs").insert({
+        actor_id: actorUid,
+        actor_name: input.actorName,
+        actor_role: input.actorRole,
+        action: "CREATE_SAFEGUARDING",
+        target_id: input.incidentCode,
+        target_label: `إنشاء وتشفير بلاغ صون ${input.incidentCode}`,
+      });
+
+      await updateAnalyticsSummaryAction();
     }
-
-    // Immutable audit log
-    await adminDb.collection("audit_logs").add({
-      actorId: actorUid,
-      actorName: input.actorName,
-      actorRole: input.actorRole,
-      action: "CREATE_SAFEGUARDING",
-      targetId: input.incidentCode,
-      targetLabel: `إنشاء وتشفير بلاغ صون ${input.incidentCode}`,
-      timestamp: nowIso,
-    });
-
-    await updateAnalyticsSummaryAction();
   }
 
   return {
     ok: true,
+    id: persistedId,
     encryptedDescription,
     encryptedDescriptionPreview: formatCipherPreview(encryptedDescription),
     encryptedInitialHashPreview: formatCipherPreview(encryptedInitialNote),
-    persistedToFirestore: Boolean(adminDb),
+    persistedToDatabase: Boolean(persistedId),
   };
 }
 
 /**
- * Server Action: Strictly enforces role === 'safeguarding_lead' (blocks even system_admin)
- * before decrypting AES-256-GCM safeguarding payloads.
+ * Strictly enforces role === 'safeguarding_lead' (blocks even system_admin)
  */
 export async function verifyAndDecryptSafeguardingAction(params: {
   incidentCode: string;
@@ -131,16 +143,15 @@ export async function verifyAndDecryptSafeguardingAction(params: {
     };
   }
 
-  const adminDb = getAdminDb();
-  if (adminDb && session) {
-    await adminDb.collection("audit_logs").add({
-      actorId: session.uid,
-      actorName: session.fullName,
-      actorRole: "مسؤول الصون (DSL)",
+  const supabase = getSupabaseAdmin();
+  if (supabase && session) {
+    await supabase.from("audit_logs").insert({
+      actor_id: session.uid,
+      actor_name: session.fullName,
+      actor_role: "مسؤول الصون (DSL)",
       action: "VIEW_SAFEGUARDING",
-      targetId: params.incidentCode,
-      targetLabel: `فك تشفير واستعراض البلاغ ${params.incidentCode}`,
-      timestamp: new Date().toISOString(),
+      target_id: params.incidentCode,
+      target_label: `فك تشفير واستعراض البلاغ ${params.incidentCode}`,
     });
   }
 
@@ -153,10 +164,6 @@ export async function verifyAndDecryptSafeguardingAction(params: {
   };
 }
 
-/**
- * Server Action: Appends an immutable, AES-256-GCM encrypted chronology entry.
- * Restricted exclusively to safeguarding_lead.
- */
 export async function addChronologyEntryAction(params: {
   incidentId: string;
   incidentCode: string;
@@ -176,21 +183,16 @@ export async function addChronologyEntryAction(params: {
   }
 
   const encryptedNotes = encryptSensitiveText(params.notes);
-  const nowIso = new Date().toISOString();
-  const adminDb = getAdminDb();
+  const supabase = getSupabaseAdmin();
 
-  if (adminDb) {
-    await adminDb
-      .collection("safeguarding_incidents")
-      .doc(params.incidentId)
-      .collection("chronology")
-      .add({
-        actionDate: nowIso,
-        actionType: params.actionType,
-        encryptedNotes,
-        loggedBy: params.loggedBy,
-        createdAt: nowIso,
-      });
+  if (supabase) {
+    await supabase.from("safeguarding_chronology").insert({
+      incident_id: params.incidentId,
+      action_date: new Date().toISOString().replace("T", " ").slice(0, 16),
+      action_type: params.actionType,
+      encrypted_notes: encryptedNotes,
+      logged_by: params.loggedBy,
+    });
   }
 
   return {
@@ -211,14 +213,25 @@ export async function updateIncidentStatusAction(params: {
     return { ok: false as const, error: "غير مصرح بتحديث حالة البلاغ." };
   }
 
-  const adminDb = getAdminDb();
-  if (adminDb) {
-    await adminDb
-      .collection("safeguarding_incidents")
-      .doc(params.incidentId)
-      .update({ status: params.status });
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    await supabase
+      .from("safeguarding_incidents")
+      .update({ status: params.status })
+      .eq("id", params.incidentId);
     await updateAnalyticsSummaryAction();
   }
 
+  return { ok: true as const };
+}
+
+export async function acknowledgeAlertAction(alertId: string) {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    await supabase
+      .from("safeguarding_alerts")
+      .update({ acknowledged: true })
+      .eq("id", alertId);
+  }
   return { ok: true as const };
 }

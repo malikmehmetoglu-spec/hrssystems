@@ -43,6 +43,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setCommandPaletteOpen,
     isOfflineMode,
     setIsOfflineMode,
+    dbStatus,
     toastMessage,
   } = useApp();
 
@@ -335,7 +336,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ) : (
               <>
                 <span className="w-2 h-2 rounded-full bg-[#88b82e]" />
-                <span>المزامنة الميدانية مفعّلة</span>
+                <span>
+                  {dbStatus === "connected"
+                    ? "متصل بـ Supabase"
+                    : dbStatus === "needs_schema"
+                    ? "بانتظار تنفيذ schema.sql"
+                    : "المزامنة الميدانية مفعّلة"}
+                </span>
               </>
             )}
           </button>
