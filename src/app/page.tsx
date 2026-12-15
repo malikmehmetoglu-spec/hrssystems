@@ -13,7 +13,20 @@ import { AdminPanelView } from "@/components/AdminPanelView";
 import { QuickSafeguardingModal } from "@/components/QuickSafeguardingModal";
 
 export default function HomePage() {
-  const { isAuthenticated, activeSection } = useApp();
+  const { isAuthenticated, authChecking, activeSection } = useApp();
+
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-[#f4f5f9] flex items-center justify-center">
+        <div className="text-center space-y-3">
+          <div className="w-10 h-10 rounded-full border-3 border-[#e6f7fb] border-t-[#00a5c8] animate-spin mx-auto" />
+          <p className="text-xs font-semibold text-[#526275]">
+            جاري التحقق من جلسة المصادقة...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <LoginView />;

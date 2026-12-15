@@ -95,11 +95,14 @@ export const DEFAULT_DROPDOWNS_CONFIG: SystemDropdownsConfig = {
 
 interface AppContextValue {
   isAuthenticated: boolean;
+  authChecking: boolean;
   currentUser: AppUser;
   users: AppUser[];
-  loginAsRole: (role: UserRole) => void;
+  loginWithCredentials: (
+    email: string,
+    password: string
+  ) => Promise<{ ok: boolean; error?: string }>;
   logout: () => void;
-  switchRole: (role: UserRole) => void;
   addEmployee: (payload: {
     fullName: string;
     email: string;
@@ -207,25 +210,9 @@ function defaultSectionForRole(role: UserRole): ActiveSection {
   return "dashboard";
 }
 
-async function syncSessionCookie(user: AppUser) {
-  try {
-    await fetch("/api/auth/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        uid: user.uid,
-        email: user.email,
-        fullName: user.fullName,
-        role: user.role,
-      }),
-    });
-  } catch {
-    // Offline mode safe
-  }
-}
-
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [isAuthenticated, setIsAuthenticated] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
   const [users, setUsers] = useState<AppUser[]>(MOCK_USERS);
   const [currentUser, setCurrentUser] = useState<AppUser>(MOCK_USERS[0]);
   const [dropdownConfig, setDropdownConfig] = useState<SystemDropdownsConfig>(
@@ -254,9 +241,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   >("loading");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Sync session cookie & load live workspace from Supabase PostgreSQL
+  // 1. Check real HTTP-Only session cookie on initial page load
   useEffect(() => {
-    void syncSessionCookie(currentUser);
+    let cancelled = false;
+    void fetch("/api/auth/session")
+      .then((r) => r.json())
+      .then((data: { authenticated?: boolean; user?: AppUser | null }) => {
+        if (cancelled) return;
+        if (data.authenticated && data.user) {
+          setCurrentUser(data.user);
+          setActiveSection(defaultSectionForRole(data.user.role));
+          setIsAuthenticated(true);
+        } else {
+          setIsAuthenticated(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setIsAuthenticated(false);
+      })
+      .finally(() => {
+        if (!cancelled) setAuthChecking(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 2. Load live workspace from Supabase PostgreSQL ONLY after real authentication
+  useEffect(() => {
+    if (!isAuthenticated) return;
     let cancelled = false;
     void loadWorkspaceFromSupabaseAction(currentUser.role).then((res) => {
       if (cancelled) return;
@@ -264,13 +277,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setDbStatus("connected");
         if (res.users.length > 0) {
           setUsers(res.users);
-          // Sync currentUser UID to real Supabase UUID profile if still on initial placeholder ID
-          const matchingRealUser = res.users.find(
-            (u) => u.email === currentUser.email || u.role === currentUser.role
-          );
-          if (matchingRealUser && matchingRealUser.uid !== currentUser.uid) {
-            setCurrentUser(matchingRealUser);
-          }
         }
         if (res.dropdownConfig) setDropdownConfig(res.dropdownConfig);
         setBeneficiaries(res.beneficiaries);
@@ -295,7 +301,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [currentUser]);
+  }, [isAuthenticated, currentUser]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -322,24 +328,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAuditLogs((prev) => [newEntry, ...prev]);
   };
 
-  const switchRole = (role: UserRole) => {
-    const found = users.find((u) => u.role === role) || users[0];
-    setCurrentUser(found);
-    setActiveSection(defaultSectionForRole(role));
-    void syncSessionCookie(found);
-    showToast(`جلسة العرض النشطة: ${found.roleLabel} — ${found.fullName}`);
-  };
-
-  const loginAsRole = (role: UserRole) => {
-    const found = users.find((u) => u.role === role) || users[0];
-    setCurrentUser(found);
-    setIsAuthenticated(true);
-    setActiveSection(defaultSectionForRole(role));
-    void syncSessionCookie(found);
+  const loginWithCredentials: AppContextValue["loginWithCredentials"] = async (
+    email,
+    password
+  ) => {
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        user?: AppUser;
+        error?: string;
+      };
+      if (!res.ok || !data.ok || !data.user) {
+        return {
+          ok: false,
+          error: data.error || "البريد الإلكتروني أو كلمة المرور غير صحيحة",
+        };
+      }
+      setCurrentUser(data.user);
+      setActiveSection(defaultSectionForRole(data.user.role));
+      setIsAuthenticated(true);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "تعذر الاتصال بالخادم، يرجى المحاولة مجدداً" };
+    }
   };
 
   const logout = () => {
     setIsAuthenticated(false);
+    setBeneficiaries([]);
+    setIncidents([]);
+    setUrgentAlerts([]);
+    setOpenCaseTabIds([]);
+    setSelectedBeneficiaryId(null);
     void fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
   };
 
@@ -866,11 +891,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <AppContext.Provider
       value={{
         isAuthenticated,
+        authChecking,
         currentUser,
         users,
-        loginAsRole,
+        loginWithCredentials,
         logout,
-        switchRole,
         addEmployee,
         toggleUserActive,
         updateUserRole,

@@ -1,81 +1,48 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import {
-  SESSION_COOKIE_NAME,
-  SessionPayload,
-  signSessionPayload,
-} from "@/lib/auth/session";
-import { getAdminAuth, getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
+import { getServerSession, SESSION_COOKIE_NAME } from "@/lib/auth/session";
+import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { ROLE_META } from "@/data/mock-data";
 import { UserRole } from "@/types";
 
-export async function POST(request: Request) {
-  try {
-    const body = await request.json();
-    const cookieStore = await cookies();
+export async function GET() {
+  const session = await getServerSession();
+  if (!session) {
+    return NextResponse.json({ authenticated: false, user: null });
+  }
 
-    // Mode A: Production Firebase ID Token exchange
-    if (body.idToken && isFirebaseAdminConfigured()) {
-      const adminAuth = getAdminAuth();
-      const adminDb = getAdminDb();
-      if (adminAuth && adminDb) {
-        const decoded = await adminAuth.verifyIdToken(body.idToken);
-        const userSnap = await adminDb.collection("users").doc(decoded.uid).get();
-        const userData = userSnap.data();
+  const admin = getSupabaseAdmin();
+  if (admin) {
+    const { data: profile } = await admin
+      .from("profiles")
+      .select("*")
+      .eq("id", session.uid)
+      .maybeSingle();
 
-        if (!userData || userData.isActive === false) {
-          return NextResponse.json(
-            { error: "الحساب غير مفعّل أو غير مصرح له بالدخول" },
-            { status: 403 }
-          );
-        }
-
-        const sessionCookie = await adminAuth.createSessionCookie(body.idToken, {
-          expiresIn: 1000 * 60 * 60 * 24 * 5, // 5 days
-        });
-
-        cookieStore.set(SESSION_COOKIE_NAME, sessionCookie, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === "production",
-          sameSite: "lax",
-          path: "/",
-          maxAge: 60 * 60 * 24 * 5,
-        });
-
-        return NextResponse.json({
-          ok: true,
-          mode: "firebase",
-          user: {
-            uid: decoded.uid,
-            email: userData.email,
-            fullName: userData.fullName,
-            role: userData.role,
-          },
-        });
-      }
+    if (!profile || profile.is_active === false) {
+      const cookieStore = await cookies();
+      cookieStore.delete(SESSION_COOKIE_NAME);
+      return NextResponse.json({ authenticated: false, user: null });
     }
 
-    // Mode B: Signed RBAC session cookie (local / preview mode)
-    const payload: SessionPayload = {
-      uid: String(body.uid || "usr-cw-1"),
-      email: String(body.email || "sara.ahmad@childguardians.org"),
-      fullName: String(body.fullName || "سارة الأحمد"),
-      role: (body.role as UserRole) || "case_worker",
-      isActive: true,
-    };
-
-    const signed = signSessionPayload(payload);
-    cookieStore.set(SESSION_COOKIE_NAME, signed, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 5,
+    const role = profile.role as UserRole;
+    return NextResponse.json({
+      authenticated: true,
+      user: {
+        uid: profile.id,
+        fullName: profile.full_name,
+        email: profile.email,
+        role,
+        roleLabel: ROLE_META[role]?.label || role,
+        department: profile.department,
+        isActive: profile.is_active,
+        avatarInitials: profile.avatar_initials || profile.full_name.slice(0, 2),
+        createdAt: String(profile.created_at || "").split("T")[0],
+      },
     });
-
-    return NextResponse.json({ ok: true, mode: "signed_rbac", user: payload });
-  } catch {
-    return NextResponse.json({ error: "فشل إنشاء جلسة المصادقة" }, { status: 400 });
   }
+
+  return NextResponse.json({ authenticated: false, user: null });
 }
 
 export async function DELETE() {

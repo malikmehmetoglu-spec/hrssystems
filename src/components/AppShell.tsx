@@ -20,14 +20,11 @@ import {
   X,
 } from "lucide-react";
 import { ActiveSection, useApp } from "@/context/AppContext";
-import { UserRole } from "@/types";
 import { cn } from "@/lib/utils";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     currentUser,
-    users,
-    switchRole,
     logout,
     activeSection,
     setActiveSection,
@@ -432,41 +429,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className="fixed inset-0 z-40"
                     onClick={() => setRoleMenuOpen(false)}
                   />
-                  <div className="absolute left-0 mt-2 w-72 bg-white rounded-2xl border border-[#edf0f5] shadow-2xl z-50 overflow-hidden">
-                    <div className="px-4 py-3 bg-[#f7f8fc] border-b border-[#edf0f5] flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#1a2736]">
-                        تبديل الدور الوظيفي (RBAC)
+                  <div className="absolute left-0 mt-2 w-64 bg-white rounded-2xl border border-[#edf0f5] shadow-2xl z-50 overflow-hidden">
+                    <div className="px-4 py-3.5 bg-[#f7f8fc] border-b border-[#edf0f5]">
+                      <div className="text-xs font-bold text-[#1a2736]">
+                        {currentUser.fullName}
+                      </div>
+                      <div className="text-[11px] text-[#8a97a8] mt-0.5 truncate">
+                        {currentUser.email}
+                      </div>
+                      <span className="inline-block mt-2 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#e6f7fb] text-[#007591]">
+                        {currentUser.roleLabel}
                       </span>
-                      <Lock className="w-3.5 h-3.5 text-[#00a5c8]" />
                     </div>
-                    <div className="p-1.5 space-y-0.5">
-                      {users.map((u) => {
-                        const active = u.role === currentUser.role;
-                        return (
-                          <button
-                            key={u.uid}
-                            onClick={() => {
-                              switchRole(u.role as UserRole);
-                              setRoleMenuOpen(false);
-                            }}
-                            className={cn(
-                              "w-full text-right px-3 py-2.5 rounded-xl transition-colors cursor-pointer",
-                              active
-                                ? "bg-[#e6f7fb] text-[#007591]"
-                                : "hover:bg-[#f4f5f9] text-[#1a2736]"
-                            )}
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold">
-                                {u.roleLabel}
-                              </span>
-                              <span className="text-[11px] text-[#8a97a8]">
-                                {u.fullName}
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
+                    <div className="p-2">
+                      <button
+                        onClick={() => {
+                          setRoleMenuOpen(false);
+                          logout();
+                        }}
+                        className="w-full py-2.5 px-3 rounded-xl text-xs font-bold text-[#c85310] hover:bg-[#fef2ea] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        <span>تسجيل الخروج</span>
+                      </button>
                     </div>
                   </div>
                 </>
